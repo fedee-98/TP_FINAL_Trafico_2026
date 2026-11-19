@@ -1,0 +1,198 @@
+x-common-build: &common-build
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: tp-trafico-2026:latest
+
+services:
+  # ---------------------------------------------------------------------------
+  # Routers (compartidos por Parte 1 y Parte 2)
+  # ---------------------------------------------------------------------------
+  r_wan:
+    <<: *common-build
+    container_name: r_wan
+    profiles: ["tcp", "http", "http-lb"]
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: 1
+    cpuset: "${CPU_ROUTERS:-1}"
+    cpu_period: ${CPU_PERIOD:-10000}
+    volumes:
+      - ./config:/config:ro
+    networks:
+      net_acc:
+        ipv4_address: ${IP_RWAN_ACC:-198.18.1.2}
+      net_core:
+        ipv4_address: ${IP_RWAN_CORE:-198.18.2.2}
+    command: ["/bin/bash", "/config/router.sh", "r_wan"]
+
+  r_bn:
+    <<: *common-build
+    container_name: r_bn
+    profiles: ["tcp", "http", "http-lb"]
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      net.ipv4.ip_forward: 1
+    cpuset: "${CPU_ROUTERS:-1}"
+    cpu_period: ${CPU_PERIOD:-10000}
+    volumes:
+      - ./config:/config:ro
+    networks:
+      net_core:
+        ipv4_address: ${IP_RBN_CORE:-198.18.2.3}
+      net_srv:
+        ipv4_address: ${IP_RBN_SRV:-198.18.3.2}
+    command: ["/bin/bash", "/config/router.sh", "r_bn"]
+
+  # ---------------------------------------------------------------------------
+  # Parte 1: TCP (T1–T5)
+  # ---------------------------------------------------------------------------
+  cli:
+    <<: *common-build
+    container_name: cli
+    profiles: ["tcp"]
+    cap_add:
+      - NET_ADMIN
+    cpuset: "${CPU_CLI:-2}"
+    cpu_period: ${CPU_PERIOD:-10000}
+    volumes:
+      - ./config:/config:ro
+    networks:
+      net_acc:
+        ipv4_address: ${IP_CLI:-198.18.1.10}
+    depends_on:
+      - r_wan
+      - r_bn
+    command: ["/bin/bash", "/config/router.sh", "cli"]
+
+  srv:
+    <<: *common-build
+    container_name: srv
+    profiles: ["tcp"]
+    cap_add:
+      - NET_ADMIN
+    cpuset: "${CPU_SRV:-3}"
+    cpu_period: ${CPU_PERIOD:-10000}
+    volumes:
+      - ./config:/config:ro
+    networks:
+      net_srv:
+        ipv4_address: ${IP_SRV:-198.18.3.10}
+    depends_on:
+      - r_wan
+      - r_bn
+    command: ["/bin/bash", "/config/router.sh", "srv"]
+
+  # ---------------------------------------------------------------------------
+  # Parte 2: Colas HTTP (H1–H5)
+  # ---------------------------------------------------------------------------
+  gen:
+    <<: *common-build
+    container_name: gen
+    profiles: ["http", "http-lb"]
+    cap_add:
+      - NET_ADMIN
+    cpuset: "${CPU_GEN:-2}"
+    cpu_period: ${CPU_PERIOD:-10000}
+    volumes:
+      - ./config:/config:ro
+      - ./app:/app:ro
+    networks:
+      net_acc:
+        ipv4_address: ${IP_GEN:-198.18.1.10}
+    depends_on:
+      - r_wan
+      - r_bn
+    command: ["/bin/bash", "/config/router.sh", "gen"]
+
+  api1:
+    <<: *common-build
+    container_name: api1
+    profiles: ["http", "http-lb"]
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      net.ipv4.tcp_slow_start_after_idle: 0
+    cpuset: "${CPU_API1:-3}"
+    cpu_period: ${CPU_PERIOD:-10000}
+    volumes:
+      - ./config:/config:ro
+      - ./app:/app:ro
+    networks:
+      net_srv:
+        ipv4_address: ${IP_API1:-198.18.3.11}
+    depends_on:
+      - r_wan
+      - r_bn
+    command: ["/bin/bash", "/config/router.sh", "api1"]
+
+  api2:
+    <<: *common-build
+    container_name: api2
+    profiles: ["http-lb"]
+    cap_add:
+      - NET_ADMIN
+    sysctls:
+      net.ipv4.tcp_slow_start_after_idle: 0
+    cpuset: "${CPU_API2:-2}"
+    cpu_period: ${CPU_PERIOD:-10000}
+    volumes:
+      - ./config:/config:ro
+      - ./app:/app:ro
+    networks:
+      net_srv:
+        ipv4_address: ${IP_API2:-198.18.3.12}
+    depends_on:
+      - r_wan
+      - r_bn
+    command: ["/bin/bash", "/config/router.sh", "api2"]
+
+  lb:
+    <<: *common-build
+    container_name: lb
+    profiles: ["http-lb"]
+    cap_add:
+      - NET_ADMIN
+    cpuset: "${CPU_LB:-1}"
+    cpu_period: ${CPU_PERIOD:-10000}
+    volumes:
+      - ./config:/config:ro
+    networks:
+      net_srv:
+        ipv4_address: ${IP_LB:-198.18.3.20}
+    depends_on:
+      - r_wan
+      - r_bn
+      - api1
+      - api2
+    command: ["/bin/bash", "/config/router.sh", "lb"]
+
+networks:
+  net_acc:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+    ipam:
+      config:
+        - subnet: ${SUBNET_ACC:-198.18.1.0/24}
+          gateway: 198.18.1.1
+
+  net_core:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+    ipam:
+      config:
+        - subnet: ${SUBNET_CORE:-198.18.2.0/24}
+          gateway: 198.18.2.1
+
+  net_srv:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: nat-unprotected
+    ipam:
+      config:
+        - subnet: ${SUBNET_SRV:-198.18.3.0/24}
+          gateway: 198.18.3.1
