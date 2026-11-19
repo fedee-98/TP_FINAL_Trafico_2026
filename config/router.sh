@@ -37,12 +37,22 @@ for iface in $(ip -o link show | awk -F': ' '{print $2}' | cut -d'@' -f1 | grep 
     ethtool -K "$iface" gro off gso off tso off 2>/dev/null || true
 done
 
+# 3b. Ampliar límites de buffers TCP (hasta 4 MB) en cli y srv para T2–T5
+if [[ "$ROLE" == "cli" || "$ROLE" == "srv" ]]; then
+    sysctl -w net.ipv4.tcp_rmem="4096 131072 4194304" 2>/dev/null || true
+    sysctl -w net.ipv4.tcp_wmem="4096 16384 4194304" 2>/dev/null || true
+    sysctl -w net.core.rmem_max=4194304 2>/dev/null || true
+    sysctl -w net.core.wmem_max=4194304 2>/dev/null || true
+fi
+
 echo "[$ROLE] Rutas configuradas y offloads desactivados."
 ip route show
 
 # 4. Proceso principal del contenedor
 if [[ "$ROLE" == "srv" ]]; then
-    exec iperf3 -s
+    # Puerto secundario 5202 para flujos paralelos en T5 (b) y (c)
+    iperf3 -s -p 5202 -D
+    exec iperf3 -s -p 5201
 else
     exec sleep infinity
 fi

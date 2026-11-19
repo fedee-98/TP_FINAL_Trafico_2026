@@ -94,6 +94,70 @@ case "$cmd" in
         tc qdisc replace dev "$if_acc" root netem "${args_acc[@]}"
         ;;
 
+    netem-dual)
+        # Se ejecuta dentro de r_wan: RTT diferenciado por puerto TCP (T5b)
+        rtt1=""
+        rtt2=""
+        port1="5201"
+        port2="5202"
+        limit="100000"
+
+        while [[ $# -gt 0 ]]; do
+            case "$1" in
+                --rtt1) rtt1="$2"; shift 2 ;;
+                --rtt2) rtt2="$2"; shift 2 ;;
+                --port1) port1="$2"; shift 2 ;;
+                --port2) port2="$2"; shift 2 ;;
+                --limit) limit="$2"; shift 2 ;;
+                *) echo "Opción desconocida para netem-dual: $1" >&2; exit 1 ;;
+            esac
+        done
+
+        if [[ -z "$rtt1" || -z "$rtt2" ]]; then
+            echo "Uso: $0 netem-dual --rtt1 <ms> --rtt2 <ms> [--port1 5201] [--port2 5202] [--limit 100000]" >&2
+            exit 1
+        fi
+
+        if_acc="$(find_iface_by_prefix '198\.18\.1\.')"
+        if_core="$(find_iface_by_prefix '198\.18\.2\.')"
+        if [[ -z "$if_acc" || -z "$if_core" ]]; then
+            echo "No se encontraron interfaces net_acc/net_core (¿estás en r_wan?)" >&2
+            exit 1
+        fi
+
+        half1=$(awk -v r="$rtt1" 'BEGIN { printf "%.3f", (r+0)/2.0 }')
+        half2=$(awk -v r="$rtt2" 'BEGIN { printf "%.3f", (r+0)/2.0 }')
+
+        # Aplicar árbol prio + netem + u32 simétrico en ambos sentidos (cli->srv y srv->cli)
+        for dev in "$if_core" "$if_acc"; do
+            tc qdisc del dev "$dev" root 2>/dev/null || true
+            tc qdisc add dev "$dev" root handle 1: prio bands 3 \
+                priomap 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+            tc qdisc add dev "$dev" parent 1:1 handle 10: netem delay "${half1}ms" limit "$limit"
+            tc qdisc add dev "$dev" parent 1:2 handle 20: netem delay "${half2}ms" limit "$limit"
+
+            # Puerto 1 (TCP=6, dport o sport) -> clase 1:1
+            tc filter add dev "$dev" protocol ip parent 1: prio 1 u32 \
+                match ip protocol 6 0xff \
+                match ip dport "$port1" 0xffff \
+                flowid 1:1
+            tc filter add dev "$dev" protocol ip parent 1: prio 1 u32 \
+                match ip protocol 6 0xff \
+                match ip sport "$port1" 0xffff \
+                flowid 1:1
+
+            # Puerto 2 (TCP=6, dport o sport) -> clase 1:2
+            tc filter add dev "$dev" protocol ip parent 1: prio 2 u32 \
+                match ip protocol 6 0xff \
+                match ip dport "$port2" 0xffff \
+                flowid 1:2
+            tc filter add dev "$dev" protocol ip parent 1: prio 2 u32 \
+                match ip protocol 6 0xff \
+                match ip sport "$port2" 0xffff \
+                flowid 1:2
+        done
+        ;;
+
     tbf)
         # Se ejecuta dentro de r_bn (salida hacia r_wan en net_core)
         rate=""
@@ -137,7 +201,7 @@ case "$cmd" in
         ;;
 
     *)
-        echo "Uso: $0 <reset|show|netem|tbf> [opciones]" >&2
+        echo "Uso: $0 <reset|show|netem|netem-dual|tbf> [opciones]" >&2
         exit 1
         ;;
 esac

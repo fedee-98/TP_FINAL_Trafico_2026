@@ -511,10 +511,29 @@ def analyze_t1(root: Path) -> None:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Análisis Parte 1 (TCP)")
+    import analizar_t2
+    import analizar_t3
+    import analizar_t4
+    import analizar_t5
+
+    parser = argparse.ArgumentParser(description="Análisis Parte 1 (TCP: T1–T5)")
     sub = parser.add_subparsers(dest="exp", required=True)
+
     p_t1 = sub.add_parser("t1-calibracion", help="Analiza los resultados de T1")
     p_t1.add_argument("--dir", default="results/t1-calibracion", help="Directorio de resultados")
+
+    p_t2 = sub.add_parser("t2-ventana", help="Analiza los resultados de T2")
+    analizar_t2.add_arguments(p_t2)
+
+    p_t3 = sub.add_parser("t3-buffer", help="Analiza los resultados de T3")
+    analizar_t3.add_arguments(p_t3)
+
+    p_t4 = sub.add_parser("t4-perdida", help="Analiza los resultados de T4")
+    analizar_t4.add_arguments(p_t4)
+
+    p_t5 = sub.add_parser("t5-equidad", help="Analiza los resultados de T5")
+    analizar_t5.add_arguments(p_t5)
+
     return parser.parse_args()
 
 
@@ -522,6 +541,22 @@ def main() -> int:
     args = parse_args()
     if args.exp == "t1-calibracion":
         analyze_t1(Path(args.dir))
+        return 0
+    if args.exp == "t2-ventana":
+        import analizar_t2
+        analizar_t2.analyze(Path(args.dir))
+        return 0
+    if args.exp == "t3-buffer":
+        import analizar_t3
+        analizar_t3.analyze(Path(args.dir))
+        return 0
+    if args.exp == "t4-perdida":
+        import analizar_t4
+        analizar_t4.analyze(Path(args.dir))
+        return 0
+    if args.exp == "t5-equidad":
+        import analizar_t5
+        analizar_t5.analyze(Path(args.dir))
         return 0
     return 1
 

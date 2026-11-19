@@ -411,7 +411,12 @@ def run_t1(args: argparse.Namespace) -> int:
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Runner Parte 1 (TCP)")
+    import correr_t2
+    import correr_t3
+    import correr_t4
+    import correr_t5
+
+    parser = argparse.ArgumentParser(description="Runner Parte 1 (TCP: T1–T5)")
     sub = parser.add_subparsers(dest="exp", required=True)
 
     p_t1 = sub.add_parser("t1-calibracion", help="Ejecuta el experimento T1: Calibración")
@@ -434,6 +439,18 @@ def parse_args() -> argparse.Namespace:
         help="Modo verificación rápida: reps=1, duracion=5s, omit=2s, pings=50, out=results/t1-verificacion",
     )
 
+    p_t2 = sub.add_parser("t2-ventana", help="Ejecuta el experimento T2: Ventana y BDP")
+    correr_t2.add_arguments(p_t2)
+
+    p_t3 = sub.add_parser("t3-buffer", help="Ejecuta el experimento T3: Tamaño del buffer")
+    correr_t3.add_arguments(p_t3)
+
+    p_t4 = sub.add_parser("t4-perdida", help="Ejecuta el experimento T4: Pérdida aleatoria")
+    correr_t4.add_arguments(p_t4)
+
+    p_t5 = sub.add_parser("t5-equidad", help="Ejecuta el experimento T5: Equidad")
+    correr_t5.add_arguments(p_t5)
+
     args = parser.parse_args()
     if args.exp == "t1-calibracion" and args.rapido:
         args.reps = 1
@@ -449,6 +466,18 @@ def main() -> int:
     args = parse_args()
     if args.exp == "t1-calibracion":
         return run_t1(args)
+    if args.exp == "t2-ventana":
+        import correr_t2
+        return correr_t2.run(args)
+    if args.exp == "t3-buffer":
+        import correr_t3
+        return correr_t3.run(args)
+    if args.exp == "t4-perdida":
+        import correr_t4
+        return correr_t4.run(args)
+    if args.exp == "t5-equidad":
+        import correr_t5
+        return correr_t5.run(args)
     return 1
 
 
