@@ -129,6 +129,7 @@ def execute_task(task: dict[str, Any], out_root: Path) -> None:
         "-t",
         str(params["duration_s"]),
         "-J",
+        "--get-server-output",
     ]
 
     cola_path = run_dir / "cola.jsonl"

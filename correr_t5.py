@@ -40,7 +40,7 @@ def ensure_dual_iperf_servers() -> None:
         raise RuntimeError("iperf3 -s no está escuchando en el puerto 5201 dentro de srv.")
     if ":5202" not in listening:
         print("[INFO] Levantando servidor iperf3 secundario en srv:5202 ...", flush=True)
-        res2 = docker_exec("srv", ["iperf3", "-s", "-p", "5202", "-D"], timeout=10)
+        res2 = docker_exec("srv", ["iperf3", "-s", "-p", "5202", "-J", "-D"], timeout=10)
         if res2.returncode != 0:
             raise RuntimeError(f"No se pudo iniciar iperf3 -s en 5202: {res2.stderr.strip()}")
         time.sleep(0.5)
@@ -181,6 +181,7 @@ def run_dual_iperf(
         "-t",
         str(duration_s),
         "-J",
+        "--get-server-output",
     ]
     cmd2 = [
         "docker",
@@ -199,6 +200,7 @@ def run_dual_iperf(
         "-t",
         str(duration_s),
         "-J",
+        "--get-server-output",
     ]
     p1 = subprocess.Popen(cmd1, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     p2 = subprocess.Popen(cmd2, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -267,6 +269,7 @@ def execute_task(task: dict[str, Any], out_root: Path) -> None:
             "-t",
             str(params["duration_s"]),
             "-J",
+            "--get-server-output",
         ]
         res = docker_exec("cli", cmd, timeout=params["omit_s"] + params["duration_s"] + 50)
         if res.returncode != 0:

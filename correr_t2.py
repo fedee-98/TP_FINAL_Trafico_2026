@@ -161,6 +161,7 @@ def execute_task(
         "-t",
         str(params["duration_s"]),
         "-J",
+        "--get-server-output",
     ]
     if serie == "fija":
         cmd.extend(["-w", f"{params['window_kb']}K"])

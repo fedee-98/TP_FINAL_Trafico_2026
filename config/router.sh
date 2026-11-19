@@ -50,9 +50,9 @@ ip route show
 
 # 4. Proceso principal del contenedor
 if [[ "$ROLE" == "srv" ]]; then
-    # Puerto secundario 5202 para flujos paralelos en T5 (b) y (c)
-    iperf3 -s -p 5202 -D
-    exec iperf3 -s -p 5201
+    # -J en el servidor habilita server_output_json cuando el cliente pasa --get-server-output
+    iperf3 -s -p 5202 -J -D
+    exec iperf3 -s -p 5201 -J
 else
     exec sleep infinity
 fi

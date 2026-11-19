@@ -22,45 +22,92 @@ RATE_MBIT = 100.0
 
 
 def extract_iperf_tcp(iperf: dict[str, Any]) -> dict[str, float]:
-    """Extrae goodput (descartando 1er intervalo tras -O), srtt y ventana efectiva."""
+    """Extrae goodput (descartando 1er intervalo tras -O), srtt y ventana efectiva.
+
+    En modo reverse (-R), el emisor es el servidor, por lo que `rtt`/`mean_rtt` y
+    `snd_wnd` del emisor se leen prioritariamente desde `server_output_json`
+    (habilitado con `iperf3 -s -J` + `--get-server-output`), convirtiendo µs a ms.
+    """
     valid_ivs = [
         iv
         for iv in iperf.get("intervals", [])
         if not iv.get("sum", {}).get("omitted", False)
     ]
     if len(valid_ivs) <= 1:
-        return {"goodput_mbit": float("nan"), "srtt_ms": float("nan"), "snd_wnd_bytes": float("nan"), "sock_bufsize": float("nan")}
+        return {
+            "goodput_mbit": float("nan"),
+            "srtt_ms": float("nan"),
+            "snd_wnd_bytes": float("nan"),
+            "sock_bufsize": float("nan"),
+        }
 
     trimmed = valid_ivs[1:]
     goodputs = [iv["sum"]["bits_per_second"] / 1e6 for iv in trimmed]
     goodput_mbit = float(np.mean(goodputs))
 
-    # srtt en ms (iperf3 reporta en microsegundos en sender)
+    # Fuente del emisor: server_output_json (en -R) o raíz (en modo normal)
+    srv_json = iperf.get("server_output_json") or {}
+    sources = [srv_json, iperf] if srv_json else [iperf]
+
+    # 1. srtt en ms (iperf3 reporta en microsegundos)
     srtt_ms = float("nan")
-    end_streams = iperf.get("end", {}).get("streams", [])
-    if end_streams:
-        sender = end_streams[0].get("sender", {})
-        if "mean_rtt" in sender and sender["mean_rtt"] > 0:
-            srtt_ms = float(sender["mean_rtt"]) / 1000.0
-    if math.isnan(srtt_ms):
+    for src in sources:
+        # Priorizar intervalos del emisor (descartando -O y el 1er intervalo tras -O)
+        src_valid = [
+            iv
+            for iv in src.get("intervals", [])
+            if not iv.get("sum", {}).get("omitted", False)
+        ]
+        src_trimmed = src_valid[1:] if len(src_valid) > 1 else src_valid
         rtts = []
-        for iv in trimmed:
+        for iv in src_trimmed:
             for st in iv.get("streams", []):
                 if st.get("rtt", 0) > 0:
-                    rtts.append(st["rtt"] / 1000.0)
+                    rtts.append(float(st["rtt"]) / 1000.0)
         if rtts:
             srtt_ms = float(np.mean(rtts))
+            break
+        # Respaldo: end.streams[].sender.mean_rtt (o rtt)
+        end_streams = src.get("end", {}).get("streams", [])
+        if end_streams:
+            sender = end_streams[0].get("sender", {})
+            val = sender.get("mean_rtt") or sender.get("rtt") or 0
+            if val > 0:
+                srtt_ms = float(val) / 1000.0
+                break
 
-    # Ventana efectiva: snd_wnd / snd_cwnd en intervalos y sock_bufsize en start
-    snd_wnds = []
-    for iv in trimmed:
-        for st in iv.get("streams", []):
-            if st.get("snd_wnd", 0) > 0:
-                snd_wnds.append(float(st["snd_wnd"]))
-    snd_wnd_bytes = float(np.mean(snd_wnds)) if snd_wnds else float("nan")
+    # 2. Ventana efectiva (snd_wnd del emisor en bytes)
+    snd_wnd_bytes = float("nan")
+    for src in sources:
+        src_valid = [
+            iv
+            for iv in src.get("intervals", [])
+            if not iv.get("sum", {}).get("omitted", False)
+        ]
+        src_trimmed = src_valid[1:] if len(src_valid) > 1 else src_valid
+        snd_wnds = []
+        for iv in src_trimmed:
+            for st in iv.get("streams", []):
+                if st.get("snd_wnd", 0) > 0:
+                    snd_wnds.append(float(st["snd_wnd"]))
+        if snd_wnds:
+            snd_wnd_bytes = float(np.mean(snd_wnds))
+            break
+        end_streams = src.get("end", {}).get("streams", [])
+        if end_streams:
+            sender = end_streams[0].get("sender", {})
+            if sender.get("max_snd_wnd", 0) > 0:
+                snd_wnd_bytes = float(sender["max_snd_wnd"])
+                break
 
+    # 3. Buffer de socket asignado por Linux en el receptor/cliente
     start = iperf.get("start", {})
-    sock_bufsize = float(start.get("sock_bufsize", 0) or start.get("test_start", {}).get("window", 0) or 0)
+    sock_bufsize = float(
+        start.get("rcvbuf_actual", 0)
+        or start.get("sock_bufsize", 0)
+        or start.get("test_start", {}).get("window", 0)
+        or 0
+    )
     if sock_bufsize <= 0:
         sock_bufsize = float("nan")
 

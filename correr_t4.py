@@ -100,6 +100,7 @@ def execute_task(task: dict[str, Any], out_root: Path) -> None:
         "-t",
         str(params["duration_s"]),
         "-J",
+        "--get-server-output",
     ]
     res = docker_exec("cli", cmd, timeout=params["omit_s"] + params["duration_s"] + 45)
     if res.returncode != 0:
