@@ -534,6 +534,27 @@ def parse_args() -> argparse.Namespace:
     p_t5 = sub.add_parser("t5-equidad", help="Analiza los resultados de T5")
     analizar_t5.add_arguments(p_t5)
 
+    import analizar_h1
+    import analizar_h2
+    import analizar_h3
+    import analizar_h4
+    import analizar_h5
+
+    p_h1 = sub.add_parser("h1-caracterizacion", help="Analiza H1: Caracterización del servicio")
+    analizar_h1.add_arguments(p_h1)
+
+    p_h2 = sub.add_parser("h2-fifo", help="Analiza H2: M/G/1 FIFO")
+    analizar_h2.add_arguments(p_h2)
+
+    p_h3 = sub.add_parser("h3-ps", help="Analiza H3: M/G/1-PS")
+    analizar_h3.add_arguments(p_h3)
+
+    p_h4 = sub.add_parser("h4-tandem", help="Analiza H4: Tándem CPU -> enlace")
+    analizar_h4.add_arguments(p_h4)
+
+    p_h5 = sub.add_parser("h5-balanceo", help="Analiza H5: Balanceo con HAProxy")
+    analizar_h5.add_arguments(p_h5)
+
     return parser.parse_args()
 
 
@@ -557,6 +578,26 @@ def main() -> int:
     if args.exp == "t5-equidad":
         import analizar_t5
         analizar_t5.analyze(Path(args.dir))
+        return 0
+    if args.exp == "h1-caracterizacion":
+        import analizar_h1
+        analizar_h1.analyze(Path(args.dir))
+        return 0
+    if args.exp == "h2-fifo":
+        import analizar_h2
+        analizar_h2.analyze(Path(args.dir))
+        return 0
+    if args.exp == "h3-ps":
+        import analizar_h3
+        analizar_h3.analyze(Path(args.dir))
+        return 0
+    if args.exp == "h4-tandem":
+        import analizar_h4
+        analizar_h4.analyze(Path(args.dir))
+        return 0
+    if args.exp == "h5-balanceo":
+        import analizar_h5
+        analizar_h5.analyze(Path(args.dir))
         return 0
     return 1
 

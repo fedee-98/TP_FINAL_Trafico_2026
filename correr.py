@@ -451,6 +451,27 @@ def parse_args() -> argparse.Namespace:
     p_t5 = sub.add_parser("t5-equidad", help="Ejecuta el experimento T5: Equidad")
     correr_t5.add_arguments(p_t5)
 
+    import correr_h1
+    import correr_h2
+    import correr_h3
+    import correr_h4
+    import correr_h5
+
+    p_h1 = sub.add_parser("h1-caracterizacion", help="Ejecuta H1: Caracterización del servicio")
+    correr_h1.add_arguments(p_h1)
+
+    p_h2 = sub.add_parser("h2-fifo", help="Ejecuta H2: M/G/1 FIFO")
+    correr_h2.add_arguments(p_h2)
+
+    p_h3 = sub.add_parser("h3-ps", help="Ejecuta H3: M/G/1-PS")
+    correr_h3.add_arguments(p_h3)
+
+    p_h4 = sub.add_parser("h4-tandem", help="Ejecuta H4: Tándem CPU -> enlace")
+    correr_h4.add_arguments(p_h4)
+
+    p_h5 = sub.add_parser("h5-balanceo", help="Ejecuta H5: Balanceo con HAProxy")
+    correr_h5.add_arguments(p_h5)
+
     args = parser.parse_args()
     if args.exp == "t1-calibracion" and args.rapido:
         args.reps = 1
@@ -478,6 +499,21 @@ def main() -> int:
     if args.exp == "t5-equidad":
         import correr_t5
         return correr_t5.run(args)
+    if args.exp == "h1-caracterizacion":
+        import correr_h1
+        return correr_h1.run(args)
+    if args.exp == "h2-fifo":
+        import correr_h2
+        return correr_h2.run(args)
+    if args.exp == "h3-ps":
+        import correr_h3
+        return correr_h3.run(args)
+    if args.exp == "h4-tandem":
+        import correr_h4
+        return correr_h4.run(args)
+    if args.exp == "h5-balanceo":
+        import correr_h5
+        return correr_h5.run(args)
     return 1
 
 
