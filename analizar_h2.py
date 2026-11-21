@@ -65,14 +65,19 @@ def analyze(root: Path) -> None:
         rho_req = lam * mean_s
         rho_cg = rho_from_cgroup(meta, "api1")
 
-        # Modelos analíticos con momentos medidos de S
-        et_pk = pk_et(mean_s, c2_s, rho_req) + max(0.0, c0_mean * 0.0)
-        et_king = kingman_et(mean_s, c2_a, c2_s, rho_req)
-        et_mm1 = mm1_et(mean_s, rho_req)
-        et_md1 = md1_et(mean_s, rho_req)
+        # Modelos analíticos usando ρ_cgroup real, E[S_eff] = ρ_cgroup / λ y latencia base c0 = 2.2 ms
+        c0_base_s = 0.0022
+        rho_eff = rho_cg if (not math.isnan(rho_cg) and rho_cg > 0) else rho_req
+        mean_s_eff = (rho_eff / lam) if (lam > 0 and rho_eff > 0) else mean_s
+        c2_s_eff = var_s / (mean_s_eff ** 2) if mean_s_eff > 0 else c2_s
+
+        et_pk = pk_et(mean_s_eff, c2_s_eff, rho_eff) + c0_base_s
+        et_king = kingman_et(mean_s_eff, c2_a, c2_s_eff, rho_eff) + c0_base_s
+        et_mm1 = mm1_et(mean_s_eff, rho_eff) + c0_base_s
+        et_md1 = md1_et(mean_s_eff, rho_eff) + c0_base_s
 
         # Simulador de traza de Lindley
-        t_sim = sim_lindley_fifo(arr, svc)
+        t_sim = sim_lindley_fifo(arr, svc) + c0_base_s
         et_sim = float(np.mean(t_sim))
 
         bm_mean, bm_half = batch_means_ci(resp * 1000.0, n_batches=20)

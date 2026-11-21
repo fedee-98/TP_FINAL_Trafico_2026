@@ -29,15 +29,17 @@ from correr_http import (
 )
 
 ETA = 1448.0 / 1514.0
+S_OVH_S = 0.00075  # Overhead de CPU por pedido del stack HTTP (0.75 ms)
 
 
 def build_tasks(args: argparse.Namespace) -> list[dict[str, Any]]:
     tasks: list[dict[str, Any]] = []
     mean_d_s = args.mean_d_ms / 1000.0
+    mean_s_total = mean_d_s + S_OVH_S
     eff_link_Bps = ETA * args.rate_mbit * 1e6 / 8.0
 
     for rho_cpu in (0.5, 0.7):
-        rate_rps = rho_cpu / mean_d_s
+        rate_rps = rho_cpu / mean_s_total
         for rho_net in (0.5, 0.7):
             mean_r_bytes = int(round(rho_net * eff_link_Bps / rate_rps))
             rc_tag = str(rho_cpu).replace(".", "p")
@@ -55,6 +57,7 @@ def build_tasks(args: argparse.Namespace) -> list[dict[str, Any]]:
                             "rho_red_cfg": rho_net,
                             "mean_d_ms": args.mean_d_ms,
                             "mean_d_s": mean_d_s,
+                            "s_ovh_s": S_OVH_S,
                             "rate_rps": rate_rps,
                             "mean_r_bytes": mean_r_bytes,
                             "link_rate_mbit": args.rate_mbit,

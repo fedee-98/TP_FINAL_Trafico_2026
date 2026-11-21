@@ -21,6 +21,7 @@ from analizar_http import (
     load_series_runs,
     mmk_et,
     pk_et,
+    rho_from_cgroup,
     sim_multiserver,
     t_ci_95,
 )
@@ -54,14 +55,25 @@ def analyze(root: Path) -> None:
         sids = df["server_id"].astype(str).tolist() if "server_id" in df.columns else [""] * len(df)
 
         mean_s = float(np.mean(svc))
-        c2_s = float(np.var(svc, ddof=1) / (mean_s ** 2)) if mean_s > 0 else 1.0
+        var_s = float(np.var(svc, ddof=1))
+        c2_s = var_s / (mean_s ** 2) if mean_s > 0 else 1.0
         little = little_law_metrics(df)
-        rho_med = little["lam"] * mean_s / k
+        lam = little["lam"]
+        rho_med = lam * mean_s / k
 
-        et_pk_rand = pk_et(mean_s, c2_s, rho_med)
-        et_erlang_c = mmk_et(k, mean_s, rho_med)
-        et_sim_pol = float(np.mean(sim_multiserver(arr, svc, k=k, policy=policy, seed=int(meta["semilla"]))))
-        et_sim_rep = float(np.mean(sim_multiserver(arr, svc, k=k, policy="replay", server_ids=sids)))
+        # Utilización real promediada en los cgroups de api1..apiK + E[S_eff] = K*ρ_cg/λ + c0 = 2.2 ms
+        c0_base_s = 0.0022
+        cg_vals = [rho_from_cgroup(meta, f"api{j}") for j in range(1, k + 1)]
+        cg_valid = [v for v in cg_vals if not math.isnan(v) and v > 0]
+        rho_cg = float(np.mean(cg_valid)) if cg_valid else float("nan")
+        rho_eff = rho_cg if (not math.isnan(rho_cg) and rho_cg > 0) else rho_med
+        mean_s_eff = (k * rho_eff / lam) if (lam > 0 and rho_eff > 0) else mean_s
+        c2_s_eff = var_s / (mean_s_eff ** 2) if mean_s_eff > 0 else c2_s
+
+        et_pk_rand = pk_et(mean_s_eff, c2_s_eff, rho_eff) + c0_base_s
+        et_erlang_c = mmk_et(k, mean_s_eff, rho_eff) + c0_base_s
+        et_sim_pol = float(np.mean(sim_multiserver(arr, svc, k=k, policy=policy, seed=int(meta["semilla"])))) + c0_base_s
+        et_sim_rep = float(np.mean(sim_multiserver(arr, svc, k=k, policy="replay", server_ids=sids))) + c0_base_s
 
         # Balance de reparto entre api1 y api2
         cnt_api1 = sum(1 for s in sids if s == "api1")

@@ -52,9 +52,13 @@ def analyze(root: Path) -> None:
         rho2 = lam * float(np.mean(s2))
         rho_cg = rho_from_cgroup(meta, "api1")
 
-        # Red de Jackson (dos M/M/1 en serie) + RTT base
-        et_jackson = mm1_et(float(np.mean(s1)), rho1) + mm1_et(float(np.mean(s2)), rho2) + float(p["rtt_ms"]) / 1000.0
-        t_sim = sim_tandem_2stage(arr, s1, s2) + float(p["rtt_ms"]) / 1000.0
+        # Red de Jackson usando ρ_cgroup real, E[S1_eff] = ρ_cgroup / λ y latencia base c0 = 2.2 ms
+        c0_base_s = 0.0022
+        rho1_eff = rho_cg if (not math.isnan(rho_cg) and rho_cg > 0) else rho1
+        s1_eff = (rho1_eff / lam) if (lam > 0 and rho1_eff > 0) else float(np.mean(s1))
+
+        et_jackson = mm1_et(s1_eff, rho1_eff) + mm1_et(float(np.mean(s2)), rho2) + c0_base_s
+        t_sim = sim_tandem_2stage(arr, s1, s2) + c0_base_s
 
         bm_mean, bm_half = batch_means_ci(resp * 1000.0, n_batches=20)
         rows.append(

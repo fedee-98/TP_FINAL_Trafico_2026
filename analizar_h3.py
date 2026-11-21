@@ -55,11 +55,17 @@ def analyze(root: Path) -> None:
 
         mean_s = float(np.mean(svc))
         little = little_law_metrics(df)
-        rho_req = little["lam"] * mean_s
+        lam = little["lam"]
+        rho_req = lam * mean_s
         rho_cg = rho_from_cgroup(meta, "api1")
 
-        et_ps_teo = mm1_et(mean_s, rho_req)
-        t_sim = sim_ps(arr, svc)
+        # Modelo PS usando ρ_cgroup real, E[S_eff] = ρ_cgroup / λ y latencia base c0 = 2.2 ms
+        c0_base_s = 0.0022
+        rho_eff = rho_cg if (not math.isnan(rho_cg) and rho_cg > 0) else rho_req
+        mean_s_eff = (rho_eff / lam) if (lam > 0 and rho_eff > 0) else mean_s
+
+        et_ps_teo = mm1_et(mean_s_eff, rho_eff) + c0_base_s
+        t_sim = sim_ps(arr, svc) + c0_base_s
 
         bm_mean, bm_half = batch_means_ci(resp * 1000.0, n_batches=20)
         rows.append(

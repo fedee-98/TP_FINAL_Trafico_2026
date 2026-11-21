@@ -30,15 +30,17 @@ from correr_http import (
 )
 
 K_SERVERS = 2
+S_OVH_S = 0.00075  # Overhead de CPU por pedido del stack HTTP (0.75 ms)
 POLICIES = ("random", "roundrobin", "leastconn", "random2", "central")
 
 
 def build_tasks(args: argparse.Namespace) -> list[dict[str, Any]]:
     tasks: list[dict[str, Any]] = []
     mean_d_s = args.mean_d_ms / 1000.0
+    mean_s_total = mean_d_s + S_OVH_S
     for rho in (0.6, 0.9):
         rho_tag = str(rho).replace(".", "p")
-        rate_rps = K_SERVERS * rho / mean_d_s
+        rate_rps = K_SERVERS * rho / mean_s_total
         for policy in args.policies:
             for rep in range(1, args.reps + 1):
                 tasks.append(
@@ -53,6 +55,7 @@ def build_tasks(args: argparse.Namespace) -> list[dict[str, Any]]:
                             "rho_cfg": rho,
                             "mean_d_ms": args.mean_d_ms,
                             "mean_d_s": mean_d_s,
+                            "s_ovh_s": S_OVH_S,
                             "rate_rps": rate_rps,
                             "r_bytes": 64,
                             "warmup_s": args.warmup,

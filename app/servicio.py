@@ -68,10 +68,11 @@ def _build_response(d: float, r: int) -> Response:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Eliminar el límite por defecto de 40 hilos de Starlette/AnyIO
+    limiter = anyio.to_thread.current_default_thread_limiter()
+    limiter.total_tokens = PS_MAX_THREADS
     if SERVICE_MODE == "ps":
         sys.setswitchinterval(PS_SWITCH_INTERVAL)
-        limiter = anyio.to_thread.current_default_thread_limiter()
-        limiter.total_tokens = PS_MAX_THREADS
     yield
 
 
