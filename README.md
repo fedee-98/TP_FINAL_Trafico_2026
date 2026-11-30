@@ -9,6 +9,14 @@ Emulación de red reproducible con Docker Compose y `tc` para contrastar medicio
 - Docker Engine + Docker Compose v2+.
 - Python 3.11+ con entorno virtual `.venv`.
 
+### Entorno de ejecución de referencia (670 corridas)
+
+- **Equipo:** Notebook Lenovo IdeaPad 310-15ABR (`x86-64`, firmware `1LCN46WW`).
+- **Sistema Operativo:** Xubuntu 24.04.5 LTS (base Ubuntu 24.04.5 LTS *Noble Numbat*, escritorio XFCE 4.18 / `xubuntu-desktop 2.262`).
+- **Kernel y Cgroups:** Linux `6.8.0-149-generic` (revisado en `6.8.0-151-generic`), jerarquía unificada `cgroup2fs` y módulo `tcp_bbr` (`reno`, `cubic`, `bbr`).
+- **Procesador:** AMD A12-9700P Radeon R7 (`10 Compute Cores 4C+6G`: 4 CPUs lógicas `0–3`, 2 núcleos/módulos físicos, 2 hilos por núcleo), driver `acpi-cpufreq` con gobernador `schedutil`.
+- **Memoria RAM:** 12 GB físicos (`10 GiB` utilizables por el SO; 2 GB reservados para gráficos integrados).
+
 ## Topología y asignación de CPU (4 núcleos)
 
 Redes Docker aisladas de Internet (sin `internal: true`, con `gateway_mode_ipv4: nat-unprotected` y sin ruta por defecto en contenedores):
